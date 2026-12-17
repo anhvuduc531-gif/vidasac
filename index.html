@@ -1055,7 +1055,7 @@ function vdsShowAuth(mode, message="") {
         if(!name) throw new Error("Vui lòng nhập họ tên.");
         if(!/^0\d{9}$/.test(phone)) throw new Error("Số điện thoại phải có 10 chữ số, bắt đầu bằng 0.");
         if(password!==$("#vds-confirm").value) throw new Error("Mật khẩu nhập lại chưa khớp.");
-        result=await vdsSupabase.auth.signUp({email,password,options:{data:{name,phone},emailRedirectTo:window.location.origin+window.location.pathname}});
+        result=await vdsSupabase.auth.signUp({email,password,options:{data:{name,phone},emailRedirectTo:new URL("./", window.location.href).href}});
         if(result.error) throw result.error;
         if(!result.data.session){ err.textContent="Đăng ký đã gửi. Hãy mở email để xác nhận tài khoản, sau đó quay lại đăng nhập."; return; }
       } else {
