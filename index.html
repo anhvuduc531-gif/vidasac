@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ví Đa Sắc – Quy đổi, chuyển khoản, quỹ nhóm</title>
-<link rel="manifest" href="manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ví Đa Sắc"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#f5f5f2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0b12" media="(prefers-color-scheme: dark)"><meta name="description" content="Quy đổi tiền, chuyển khoản mô phỏng và quỹ nhóm trong một ứng dụng demo."><meta property="og:title" content="Ví Đa Sắc"><meta property="og:description" content="Quy đổi · Chuyển khoản · Quỹ nhóm (bản demo)"><meta property="og:image" content="https://TEN-CUA-BAN.github.io/TEN-REPO/preview.png"><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ví Đa Sắc"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#f5f5f2" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b0b12" media="(prefers-color-scheme: dark)"><meta name="description" content="Quy đổi tiền, chuyển khoản mô phỏng và quỹ nhóm trong một ứng dụng demo."><meta property="og:title" content="Ví Đa Sắc"><meta property="og:description" content="Quy đổi · Chuyển khoản · Quỹ nhóm (bản demo)"><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f2f0fa;--bg2:#e4e0f5;--card:rgba(255,255,255,.72);--line:rgba(40,30,100,.12);--tx:#1b1740;--mut:#6a6590;--ac:#6d4aff;--ac2:#00a88f;--gold:#c98a14;--bad:#d6335a;--in:#fff}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1030;--bg2:#1c1850;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--tx:#f1efff;--mut:#a29fd0;--ac:#8d73ff;--ac2:#4fe3c8;--gold:#f5c26b;--bad:#ff6b8b;--in:rgba(255,255,255,.08)}}
@@ -1055,30 +1055,44 @@ function vdsShowAuth(mode, message="") {
         if(!name) throw new Error("Vui lòng nhập họ tên.");
         if(!/^0\d{9}$/.test(phone)) throw new Error("Số điện thoại phải có 10 chữ số, bắt đầu bằng 0.");
         if(password!==$("#vds-confirm").value) throw new Error("Mật khẩu nhập lại chưa khớp.");
+        try{const ck=await vdsSupabase.rpc("phone_exists",{p:phone});if(!ck.error&&ck.data===true)throw new Error("PHONE_TAKEN")}catch(x){if(x.message==="PHONE_TAKEN")throw x}
         result=await vdsSupabase.auth.signUp({email,password,options:{data:{name,phone},emailRedirectTo:new URL("./", window.location.href).href}});
         if(result.error) throw result.error;
+        if(result.data.user && Array.isArray(result.data.user.identities) && result.data.user.identities.length===0) throw new Error("User already registered");
         if(!result.data.session){ err.textContent="Đăng ký đã gửi. Hãy mở email để xác nhận tài khoản, sau đó quay lại đăng nhập."; return; }
       } else {
         result=await vdsSupabase.auth.signInWithPassword({email,password});
         if(result.error) throw result.error;
       }
       await vdsActivate(result.data.user);
-    } catch(e) { err.textContent=/Database error/i.test(e.message||"")?"Số điện thoại này đã được dùng hoặc không hợp lệ.":(e.message||"Có lỗi xảy ra. Vui lòng thử lại."); }
+    } catch(e) { console.error("Supabase auth:",e);err.textContent=vdsErrVi(e); }
     finally { btn.disabled=false; btn.textContent=reg?"Đăng ký":"Đăng nhập"; }
   };
   $("#vds-submit").onclick=submit;
   $(".auth").onkeydown=e=>{if(e.key==="Enter" && e.target.tagName==="INPUT") submit();};
 }
+function vdsErrVi(e){const m=String((e&&e.message)||e||""),c=(e&&(e.code||e.status))||"";
+  if(m==="PHONE_TAKEN")return "Số điện thoại này đã được dùng cho tài khoản khác. Hãy nhập số khác hoặc đăng nhập bằng tài khoản cũ.";
+  if(/already registered|already been registered|user_already_exists/i.test(m+c))return "Email này đã đăng ký. Hãy bấm Đăng nhập (hoặc dùng email khác).";
+  if(/rate limit|over_email_send_rate_limit|too many/i.test(m+c))return "Gửi email xác nhận quá nhiều lần trong thời gian ngắn. Hãy chờ khoảng 1 giờ rồi thử lại, hoặc dùng email khác.";
+  if(/Database error saving new user|unexpected_failure/i.test(m+c))return "Máy chủ không tạo được hồ sơ cho tài khoản mới (lỗi cấu hình cơ sở dữ liệu Supabase, thường do số điện thoại đã được dùng ở tài khoản khác hoặc trigger tạo profile bị lỗi). Chi tiết: "+m;
+  if(/Email not confirmed|email_not_confirmed/i.test(m+c))return "Email chưa được xác nhận. Hãy mở email và bấm vào liên kết xác nhận.";
+  if(/Invalid login credentials|invalid_credentials/i.test(m+c))return "Email hoặc mật khẩu chưa đúng.";
+  if(/signups? (are )?(not allowed|disabled)|signup_disabled/i.test(m+c))return "Máy chủ đang tắt chức năng đăng ký.";
+  if(/weak|password.*(short|least)/i.test(m))return "Mật khẩu chưa đủ mạnh. Hãy dùng ít nhất 6 ký tự.";
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
+  if(/redirect/i.test(m))return "Địa chỉ chuyển hướng chưa được phép trong Supabase (Authentication → URL Configuration). Chi tiết: "+m;
+  return m||"Có lỗi xảy ra. Vui lòng thử lại."}
 async function vdsActivate(user){
   vdsAuthUser=user; const email=user.email||user.id;
   const meta=user.user_metadata||{};
   const all=gU(); all[email]={name:meta.name||email,phone:meta.phone||""}; sU(all);
-  await vdsLoadData(user);
+  try{await vdsLoadData(user);}catch(e){console.error("Tải dữ liệu:",e);KEY="vds-u-"+email;S=DEF();try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(x){}vdsRemoteLoading=false;setTimeout(()=>toast("Đăng nhập được, nhưng chưa đồng bộ dữ liệu: "+(e.message||e)),400);}
   S.user=email; S.tab="hm"; localStorage.setItem("vds-sess",email);
   document.body.classList.remove("anon");
   $("#out").textContent="👤 "+(all[email].name||email)+" · Đăng xuất";
   render();
-  await vdsSaveRemote();
+  try{await vdsSaveRemote();}catch(e){console.error(e)}
 }
 // Replace the old browser-only authentication screen.
 authUI = mode => vdsShowAuth(mode||"in");
