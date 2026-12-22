@@ -254,44 +254,25 @@ $("#go").onclick=()=>{const b=$("#bk").value,a=$("#ac").value.trim(),n=$("#nm").
  $("#ok").onclick=()=>{if(tot>S.bal)return toast("Số dư không đủ");S.bal-=tot;S.hist.unshift({n,b,a,v:tot,m,k:$("#ck").value,p:v,d:Date.now()});if($("#sv").checked&&!S.ct.some(c=>c.a==a&&c.b==b))S.ct.push({n,b,a});save();toast("Đã chuyển "+vnd(v)+" (mô phỏng)");rTf();head()}}}
 
 /* ---- QUỸ NHÓM ---- */
-/* Chỉ thêm thành viên bằng số điện thoại đã đăng ký tài khoản */
-const maskPh=p=>p.slice(0,3)+"****"+p.slice(-3);
-const me=()=>gU()[S.user]||{};
-const phOf=(f,m)=>(f.ph||{})[m]||(m=="Tôi"?me().phone:"");
-const phTag=(f,m)=>{const p=phOf(f,m);return p?maskPh(p):"chưa xác thực"};
-let lookupUser=async p=>{const U=gU(),k=Object.keys(U).find(k=>U[k].phone==p);return k?{id:k,name:U[k].name}:null};
-async function findMember(f,raw){const p=normPh(raw);
- if(!p)return{err:"Số điện thoại chưa hợp lệ: "+raw};
- const u=await lookupUser(p);
- if(!u)return{err:"Số "+p+" chưa đăng ký tài khoản"};
- if(u.self||Object.values(f.ph||{}).includes(p))return{err:u.self?"Đây là số của bạn, bạn đã ở trong quỹ":"Thành viên đã có trong quỹ"};
- let name=String(u.name).replace(/[|,]/g," ").trim();
- if(name=="Tôi"||name==me().name||name==f.as||f.m.includes(name))name+=" ("+p.slice(-3)+")";
- return{name,p,id:u.id}}
-async function addMember(f,raw){const r=await findMember(f,raw);if(!r.err){f.m.push(r.name);(f.ph=f.ph||{})[r.name]=r.p;(f.uid=f.uid||{})[r.name]=r.id}return r}
-const needPhone=()=>me().phone?"":"Tài khoản chưa có số điện thoại";
 const total=f=>f.log.reduce((s,x)=>s+x.v,0);
 function rFd(){
 $("#main").innerHTML=`<div class="card"><b>Tạo quỹ mới</b>
 <div class="g2" style="margin-top:12px"><div><label for="fn">Tên quỹ</label><input id="fn" placeholder="Du lịch Đà Lạt" maxlength="40"></div>
 <div><label for="fg">Mục tiêu (VND)</label><input id="fg" inputmode="decimal" placeholder="10000000"></div>
 <div><label for="fe">Biểu tượng</label><select id="fe">${["✈️","🏠","🎂","🎓","🍜","🎁"].map(e=>`<option>${e}</option>`).join("")}</select></div>
-<div><label for="fm">Số điện thoại thành viên (cách nhau bằng dấu phẩy)</label><input id="fm" inputmode="tel" placeholder="0912345678, 0987654321"></div></div>
+<div><label for="fm">Thành viên (cách nhau bằng dấu phẩy)</label><input id="fm" placeholder="Lan, Minh, Hùng"></div></div>
 <button class="btn" id="mk" style="margin-top:12px;width:100%">Tạo quỹ</button></div>
 <div id="fl">${S.funds.length?"":'<div class="card sub">Chưa có quỹ nào. Tạo quỹ đầu tiên để cùng bạn bè góp tiền.</div>'}</div>`;
-$("#mk").onclick=async()=>{const n=$("#fn").value.trim(),g=pn($("#fg").value),ms=$("#fm").value.split(",").map(s=>s.trim()).filter(Boolean);
+$("#mk").onclick=()=>{const n=$("#fn").value.trim(),g=pn($("#fg").value),ms=$("#fm").value.split(",").map(s=>s.trim()).filter(Boolean);
  if(!n)return toast("Nhập tên quỹ");if(!(g>0))return toast("Nhập mục tiêu lớn hơn 0");
- if(needPhone())return toast(needPhone());
- const nf={id:Date.now(),n,g,e:$("#fe").value,m:["Tôi"],ph:{"Tôi":me().phone},uid:{"Tôi":(vdsAuthUser||{}).id||S.user},own:"Tôi",as:me().name||"Tôi",log:[]};
- for(const x of ms){const r=await addMember(nf,x);if(r.err)return toast(r.err)}
- S.funds.unshift(nf);save();toast("Đã tạo quỹ “"+n+"”");rFd()};
+ S.funds.unshift({id:Date.now(),n,g,e:$("#fe").value,m:["Tôi",...ms.filter(x=>x!="Tôi")],log:[]});save();toast("Đã tạo quỹ “"+n+"”");rFd()};
 $("#fl").insertAdjacentHTML("beforeend",S.funds.map(fc).join(""));
 document.querySelectorAll("[data-ct]").forEach(b=>b.onclick=()=>{const f=S.funds.find(x=>x.id==b.dataset.ct),box=b.closest(".card"),who=box.querySelector(".cw").value,am=pn(box.querySelector(".ca").value),c=box.querySelector(".cc").value;
  if(!(am>0))return toast("Nhập số tiền góp");const v=Math.round(conv(am,c,"VND"));
  if(who=="Tôi"){if(v>S.bal)return toast("Số dư ví không đủ");S.bal-=v}
  const was=total(f);f.log.unshift({w:who,v,d:Date.now()});save();toast(total(f)>=f.g&&was<f.g?"🎉 Quỹ đã đạt mục tiêu!":who+" đã góp "+vnd(v));rFd();head()});
-document.querySelectorAll("[data-am]").forEach(b=>b.onclick=async()=>{const f=S.funds.find(x=>x.id==b.dataset.am),box=b.closest(".card"),i=box.querySelector(".nm").value.trim();
- if(!i)return toast("Nhập số điện thoại thành viên");if(needPhone())return toast(needPhone());const r=await addMember(f,i);if(r.err)return toast(r.err);save();rFd();toast("Đã thêm "+r.name+" ("+maskPh(r.p)+")")});
+document.querySelectorAll("[data-am]").forEach(b=>b.onclick=()=>{const f=S.funds.find(x=>x.id==b.dataset.am),box=b.closest(".card"),i=box.querySelector(".nm").value.trim();
+ if(!i)return toast("Nhập tên thành viên");if(f.m.includes(i))return toast("Thành viên đã có trong quỹ");f.m.push(i);save();rFd()});
 document.querySelectorAll("[data-bl]").forEach(b=>b.onclick=()=>{const f=S.funds.find(x=>x.id==b.dataset.bl),bx=b.closest("details"),d=bx.querySelector(".bd").value.trim(),v=pn(bx.querySelector(".bv").value),w=[...bx.querySelectorAll(".bw:checked")].map(x=>x.value);if(!d||!(v>0))return toast("Nhập tên và số tiền hóa đơn");if(!w.length)return toast("Chọn ít nhất 1 người chia");(f.bills=f.bills||[]).push({d,v:Math.round(v),p:bx.querySelector(".bp").value,w,wt:(r=>r.length==w.length&&r.every(x=>x>0)?r:null)(bx.querySelector(".brt").value.split(/[:,\s]+/).filter(Boolean).map(Number))});save();toast("Đã thêm hóa đơn");rFd()});
 document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const f=S.funds.find(x=>x.id==b.dataset.del);if(b.dataset.sure){const mine=Math.max(0,Math.floor(f.log.filter(x=>x.w=="Tôi").reduce((s,x)=>s+x.v,0)*fbal(f)/(total(f)||1)));S.bal+=mine;S.funds=S.funds.filter(x=>x!=f);save();toast("Đã đóng quỹ"+(mine?", hoàn "+vnd(mine)+" về ví":""));rFd();head()}else{b.dataset.sure=1;b.textContent="Bấm lần nữa để đóng quỹ";}});}
 function fc(f){const t=total(f),p=Math.min(100,t/f.g*100),share=Math.ceil(f.g/f.m.length),by=n=>f.log.filter(x=>x.w==n).reduce((s,x)=>s+x.v,0);
@@ -303,7 +284,7 @@ return`<div class="card"><div class="fund-h"><div><span class="emo">${esc(f.e)}<
 <select class="cw" aria-label="Người góp">${f.m.map(m=>`<option>${esc(m)}</option>`).join("")}</select>
 <input class="ca" inputmode="decimal" placeholder="Số tiền" aria-label="Số tiền góp"><select class="cc" aria-label="Tiền tệ">${Object.keys(C).map(k=>`<option ${k=="VND"?"selected":""}>${k}</option>`).join("")}</select>
 <button class="btn" data-ct="${f.id}">Góp quỹ</button></div>
-<div style="display:flex;gap:8px;margin-top:8px"><input class="nm" type="tel" inputmode="tel" placeholder="Số điện thoại đã đăng ký" maxlength="15" aria-label="Số điện thoại thành viên mới"><button class="btn ghost" data-am="${f.id}" style="white-space:nowrap">Thêm</button></div>
+<div style="display:flex;gap:8px;margin-top:8px"><input class="nm" placeholder="Thêm thành viên mới" maxlength="30" aria-label="Tên thành viên mới"><button class="btn ghost" data-am="${f.id}" style="white-space:nowrap">Thêm</button></div>
 ${bill(f)}${adv(f)}<div class="list" style="margin-top:10px">${f.log.slice(0,5).map(x=>`<div><span>${esc(x.w)} đã góp<small>${new Date(x.d).toLocaleString("vi-VN")}</small></span><b class="ok">+${vnd(x.v)}</b></div>`).join("")}</div></div>`}
 
 $("#nav").onclick=e=>{const t=e.target.closest("button");if(t){S.tab=t.dataset.t;render()}};
@@ -326,7 +307,7 @@ const USERS="vds-users",gU=()=>{try{return JSON.parse(localStorage.getItem(USERS
 async function hsOld(p,s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return btoa(unescape(encodeURIComponent(s+p)))}}
 function enter(em){const u=gU()[em];KEY="vds-u-"+em;S=DEF();try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}S.user=em;S.tab="hm";try{localStorage.setItem("vds-sess",em)}catch(e){}if(S.pin&&!arguments[1])return lockUI(em);document.body.classList.remove("anon");$("#out").textContent="👤 "+u.name+" · Đăng xuất";render();const hit=0;const dn=due().length;if(dn)setTimeout(()=>toast("🔔 Bạn có "+dn+" nhắc nhở trong tab Hồ sơ"),hit?2800:0)}
 
-const CATS=["Ăn uống","Di chuyển","Mua sắm","Hóa đơn","Giải trí","Khác"],OP=new Set(),pk=(t,p)=>{if(p=="w")return Math.floor(t/6048e5);const d=new Date(t);return d.getFullYear()*12+d.getMonth()},rl=(f,n)=>n==(f.own||"Tôi")?"Chủ quỹ":(f.roles||{})[n]=="t"?"Thủ quỹ":"Thành viên",fbal=f=>total(f)-(f.exp||[]).filter(e=>e.ok).reduce((s,e)=>s+e.v,0),chk=f=>(f.exp||[]).forEach(z=>{if(!z.ok&&z.ap.length>f.m.length/2&&z.v<=fbal(f))z.ok=true});
+const CATS=["Ăn uống","Di chuyển","Mua sắm","Hóa đơn","Giải trí","Khác"],OP=new Set(),pk=(t,p)=>{if(p=="w")return Math.floor(t/6048e5);const d=new Date(t);return d.getFullYear()*12+d.getMonth()},rl=(f,n)=>n=="Tôi"?"Chủ quỹ":(f.roles||{})[n]=="t"?"Thủ quỹ":"Thành viên",fbal=f=>total(f)-(f.exp||[]).filter(e=>e.ok).reduce((s,e)=>s+e.v,0),chk=f=>(f.exp||[]).forEach(z=>{if(!z.ok&&z.ap.length>f.m.length/2&&z.v<=fbal(f))z.ok=true});
 function adv(f){const s=f.sch,cur=s&&pk(Date.now(),s.p),paid=m=>f.log.filter(x=>x.w==m&&pk(x.d,s.p)==cur).reduce((a,x)=>a+x.v,0)>=s.v,E=f.exp||[],P=f.polls||[],pr=f.m.filter(m=>rl(f,m)!="Thành viên");
 return`<details class="adv" data-f="${f.id}" ${OP.has(String(f.id))?"open":""} style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">⚙️ Quản lý quỹ · số dư ${vnd(fbal(f))}</summary>
 <div class="sub" style="margin-top:10px"><b>📅 Lịch góp định kỳ</b></div><div style="display:grid;grid-template-columns:110px 1fr auto;gap:8px;margin-top:6px"><select class="sp" aria-label="Chu kỳ"><option value="w" ${s&&s.p=="w"?"selected":""}>Hàng tuần</option><option value="m" ${s&&s.p=="m"?"selected":""}>Hàng tháng</option></select><input class="sa" inputmode="decimal" placeholder="Mỗi kỳ, VD 200k" value="${s?s.v:""}"><button class="btn" data-a="sch" data-f="${f.id}">Đặt lịch</button></div>${s?`<div class="chips">${f.m.map(m=>`<span class="chip">${paid(m)?"✅":"⏳"} ${esc(m)}</span>`).join("")}</div><div class="note">Kỳ này chưa góp đủ: ${f.m.filter(m=>!paid(m)).map(esc).join(", ")||"không ai"}.</div>`:""}
@@ -637,7 +618,7 @@ const _fdB=rFd;rFd=()=>{_fdB();const f=S.funds.find(x=>x.id==FD);
   const form=$("#main>details");form.open=false;
   if(!S.funds.length){$("#fl").innerHTML='<div class="card empty sub">Chưa có quỹ.<br><button class="btn" id="e-mk">Tạo quỹ</button></div>';form.hidden=true;$("#e-mk").onclick=()=>{form.hidden=false;form.open=true;$("#fl").hidden=true;$("#fn").focus()}}return}
  const card=$("#main>.card"),P=card.querySelector(".panel");card.querySelector(".fund-h .emo").outerHTML=fic(f.e)+" ";
- [...P.querySelectorAll(".mem")].forEach((m,i)=>m.lastChild.textContent=" "+f.m[i]+" · "+phTag(f,f.m[i])+" · "+short(f.log.filter(x=>x.w==f.m[i]).reduce((s,x)=>s+x.v,0)));
+ [...P.querySelectorAll(".mem")].forEach((m,i)=>m.lastChild.textContent=" "+f.m[i]+" · "+short(f.log.filter(x=>x.w==f.m[i]).reduce((s,x)=>s+x.v,0)));
  const mini=(k,title,nodes)=>{const d=document.createElement("details"),s=document.createElement("summary");d.className="mini";d.dataset.k=k;d.open=FO.has(k);s.className="fold";s.textContent=title;d.append(s,...nodes);return d};
  const add=P.querySelector(".nm").parentNode,log=P.querySelector(":scope>.list"),kids=[...P.children],a=kids.findIndex(n=>n.textContent.startsWith("📅")||n.textContent.startsWith("Lịch")),b=kids.findIndex(n=>n.textContent.startsWith("🔐")||n.textContent.startsWith("Vai trò"));
  const sch=kids.slice(a+1,b),role=kids.slice(b,kids.indexOf(log));kids[a].remove();
@@ -744,7 +725,7 @@ const _fdC=rFd;rFd=()=>{_fdC();const f=S.funds.find(x=>x.id==FD);
  const amt=P.querySelector(".ca"),cu=P.querySelector(".cc"),row=amt.closest(".gr"),draw=quickRow(row,amt,()=>cu.value);cu.addEventListener("change",draw);
  const hist=document.createElement("div");hist.innerHTML='<div class="sub" style="margin-top:14px"><b>Lịch sử đóng góp theo người</b></div>';
  f.m.forEach((m,i)=>{const L=f.log.filter(x=>x.w==m),d=document.createElement("details");d.className="mini";d.dataset.k="h:"+f.id+":"+i;d.open=FO.has(d.dataset.k);
-  d.innerHTML=`<summary class="fold"><span>${esc(m)}<small class="sub" style="display:block;font-weight:400">${phTag(f,m)} · ${vnd(L.reduce((s,x)=>s+x.v,0))} · Số lần góp: ${L.length}</small></span></summary><div class="list">${L.map(x=>`<div><span>${day(x.d)}</span><b class="ok">+${vnd(x.v)}</b></div>`).join("")||'<span class="sub">Chưa góp lần nào.</span>'}</div>`;hist.appendChild(d)});
+  d.innerHTML=`<summary class="fold"><span>${esc(m)}<small class="sub" style="display:block;font-weight:400">${vnd(L.reduce((s,x)=>s+x.v,0))} · Số lần góp: ${L.length}</small></span></summary><div class="list">${L.map(x=>`<div><span>${day(x.d)}</span><b class="ok">+${vnd(x.v)}</b></div>`).join("")||'<span class="sub">Chưa góp lần nào.</span>'}</div>`;hist.appendChild(d)});
  const old=P.querySelector(":scope>.list");old?old.replaceWith(hist):P.appendChild(hist)};
 const _due2=due;due=()=>{const o=_due2();(S.funds||[]).forEach(f=>{if(warns(f).length)o.push(`👥 ${esc(f.n)}: ⚠️ Số dư quỹ thấp hơn dự kiến`)});return o};
 function paySheet(f,i){const d=debts(f)[i];if(!d)return;const sh=sheet("Ghi nhận trả nợ"),q=s=>sh.body.querySelector(s);
@@ -1055,7 +1036,7 @@ function vdsShowAuth(mode, message="") {
         if(!name) throw new Error("Vui lòng nhập họ tên.");
         if(!/^0\d{9}$/.test(phone)) throw new Error("Số điện thoại phải có 10 chữ số, bắt đầu bằng 0.");
         if(password!==$("#vds-confirm").value) throw new Error("Mật khẩu nhập lại chưa khớp.");
-        result=await vdsSupabase.auth.signUp({email,password,options:{data:{name,phone},emailRedirectTo:window.location.origin+window.location.pathname}});
+        result=await vdsSupabase.auth.signUp({email,password,options:{data:{name,phone},emailRedirectTo:window.location.origin+"/"}});
         if(result.error) throw result.error;
         if(!result.data.session){ err.textContent="Đăng ký đã gửi. Hãy mở email để xác nhận tài khoản, sau đó quay lại đăng nhập."; return; }
       } else {
@@ -1063,7 +1044,7 @@ function vdsShowAuth(mode, message="") {
         if(result.error) throw result.error;
       }
       await vdsActivate(result.data.user);
-    } catch(e) { err.textContent=/Database error/i.test(e.message||"")?"Số điện thoại này đã được dùng hoặc không hợp lệ.":(e.message||"Có lỗi xảy ra. Vui lòng thử lại."); }
+    } catch(e) { err.textContent=e.message||"Có lỗi xảy ra. Vui lòng thử lại."; }
     finally { btn.disabled=false; btn.textContent=reg?"Đăng ký":"Đăng nhập"; }
   };
   $("#vds-submit").onclick=submit;
@@ -1096,39 +1077,6 @@ authUI = mode => vdsShowAuth(mode||"in");
 // Sign out from Supabase, not merely from local storage.
 $("#out").onclick=async()=>{await vdsSupabase.auth.signOut();vdsAuthUser=null;KEY=null;document.body.classList.add("anon");vdsShowAuth("in");};
 
-
-/* ===== Quỹ nhóm dùng chung giữa các điện thoại (bảng funds + profiles) ===== */
-(()=>{const sb=vdsSupabase,copy=o=>JSON.parse(JSON.stringify(o));
-const sw=(o,a,b,top)=>Array.isArray(o)?o.map(x=>sw(x,a,b)):o&&typeof o=="object"?Object.fromEntries(Object.entries(o).map(([k,v])=>[k==a?b:k,top&&(k=="n"||k=="e")?v:sw(v,a,b)])):o===a?b:o;
-const st=o=>JSON.stringify(o,(k,v)=>v&&typeof v=="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([x],[y])=>x<y?-1:x>y?1:0)):v);
-const canon=f=>{const c=copy(f);delete c.as;return sw(c,"Tôi",f.as,1)};
-const view=(d,id)=>{const as=Object.keys(d.uid||{}).find(n=>d.uid[n]==id);return{...sw(d,as,"Tôi",1),as}};
-let known=new Map(),queue=Promise.resolve(),pending=0,bal=0;
-lookupUser=async p=>{const{data,error}=await sb.rpc("find_member",{p});if(error){toast("Không kết nối được máy chủ. Hãy chạy file setup2.sql trên Supabase");throw error}
- const u=data&&data[0];return u?{id:u.id,name:u.name,self:u.id==(vdsAuthUser||{}).id}:null};
-async function pull(force){const id=vdsAuthUser&&vdsAuthUser.id;if(!id||(pending&&!force))return;
- const{data,error}=await sb.from("funds").select("*").order("id",{ascending:false});if(error||!vdsAuthUser||id!=vdsAuthUser.id)return;
- const prev=known,old=st([...known]);known=new Map(data.map(r=>[r.id,{ver:r.ver,json:st(r.data)}]));
- const fresh=S.funds.filter(f=>f.uid&&!prev.has(f.id)&&!known.has(f.id));
- S.funds=[...data.map(r=>view(r.data,id)),...fresh];bal=S.bal;
- if(old!=st([...known])&&!document.body.classList.contains("anon")&&!document.querySelector(".sheet")&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()}
-async function push(){let bad=false;
- for(const f of S.funds){if(!f.uid)continue;const d=canon(f),j=st(d),k=known.get(f.id),members=Object.values(d.uid);if(k&&k.json==j)continue;
-  const q=k?sb.from("funds").update({data:d,members,ver:k.ver+1}).eq("id",f.id).eq("ver",k.ver):sb.from("funds").insert({id:f.id,data:d,members});
-  const{data,error}=await q.select("ver");if(error||!data||!data.length)bad=true;else known.set(f.id,{ver:data[0].ver,json:j})}
- for(const id of[...known.keys()])if(!S.funds.some(f=>f.id==id)){const{error}=await sb.from("funds").delete().eq("id",id);if(error)bad=true;else known.delete(id)}
- if(bad){S.bal=bal;toast("Chưa lưu được quỹ lên máy chủ (có người vừa sửa hoặc mất mạng). Vui lòng thử lại")}else bal=S.bal;return bad}
-const _sv=save;save=function(){_sv.apply(this,arguments);if(!vdsAuthUser||vdsRemoteLoading||!KEY)return;pending++;
- queue=queue.then(push).then(bad=>{pending--;if(bad)return pull(true).then(()=>{head();render()})}).catch(e=>{pending--;console.error(e)})};
-const _ld=vdsLoadData;vdsLoadData=async u=>{await _ld(u);const m=gU()[u.email||u.id]||{};known=new Map();
- S.funds=(S.funds||[]).filter(f=>!f.uid);
- for(const f of S.funds){f.uid={"Tôi":u.id};f.ph={"Tôi":m.phone||""};f.own="Tôi";f.as=m.name||"Tôi"}
- pending++;try{await push()}catch(e){console.error(e)}pending--;await pull(true)};
-const _fd=rFd;rFd=()=>{_fd();const f=S.funds.find(x=>x.id==FD);if(f&&f.own&&f.own!="Tôi"){const d=$("[data-del]");if(d)d.remove()}};
-const _pf=rPf;rPf=()=>{_pf();["#pps",'label[for="pph"]',"#pph"].forEach(x=>{const e=$(x);if(e)e.remove()})};
-setInterval(()=>{if(!document.hidden)pull()},8000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
-})();
 </script>
 </body>
 </html>
