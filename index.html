@@ -1055,7 +1055,7 @@ function vdsShowAuth(mode, message="") {
         if(!name) throw new Error("Vui lòng nhập họ tên.");
         if(!/^0\d{9}$/.test(phone)) throw new Error("Số điện thoại phải có 10 chữ số, bắt đầu bằng 0.");
         if(password!==$("#vds-confirm").value) throw new Error("Mật khẩu nhập lại chưa khớp.");
-        result=await vdsSupabase.auth.signUp({email,password,options:{data:{name,phone},emailRedirectTo:new URL("./", window.location.href).href}});
+        result=await vdsSupabase.auth.signUp({email,password,options:{data:{name,phone},emailRedirectTo:window.location.origin+window.location.pathname}});
         if(result.error) throw result.error;
         if(!result.data.session){ err.textContent="Đăng ký đã gửi. Hãy mở email để xác nhận tài khoản, sau đó quay lại đăng nhập."; return; }
       } else {
@@ -1063,22 +1063,7 @@ function vdsShowAuth(mode, message="") {
         if(result.error) throw result.error;
       }
       await vdsActivate(result.data.user);
-    } catch(e) {
-  console.error("Lỗi đăng ký Supabase:", e);
-
-  const msg = String(e.message || "");
-  const code = String(e.code || "");
-  const details = String(e.details || "");
-
-  if (code === "23505" &&
-      /phone|phone_number|profiles/i.test(msg + " " + details)) {
-    err.textContent = "Số điện thoại này đã được đăng ký. Vui lòng kiểm tra lại.";
-  } else if (/Database error/i.test(msg)) {
-    err.textContent = "Supabase đang gặp lỗi khi tạo hồ sơ. Vui lòng kiểm tra trigger và bảng profiles trong Supabase.";
-  } else {
-    err.textContent = msg || "Có lỗi xảy ra. Vui lòng thử lại.";
-  }
-} lệ.":(e.message||"Có lỗi xảy ra. Vui lòng thử lại."); }
+    } catch(e) { err.textContent=/Database error/i.test(e.message||"")?"Số điện thoại này đã được dùng hoặc không hợp lệ.":(e.message||"Có lỗi xảy ra. Vui lòng thử lại."); }
     finally { btn.disabled=false; btn.textContent=reg?"Đăng ký":"Đăng nhập"; }
   };
   $("#vds-submit").onclick=submit;
